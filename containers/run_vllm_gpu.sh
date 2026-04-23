@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+IMAGE="${IMAGE:-vllm/vllm-openai:v0.18.0-cu130}"
+CONTAINER_NAME="${CONTAINER_NAME:-vllm-gpu}"
+MODEL_DIR="${MODEL_DIR:-/home/models}"
+WORKSPACE_DIR_IN_CONTAINER="${WORKSPACE_DIR_IN_CONTAINER:-/workspace/AD-pap786-SC26}"
+START_COMMAND="${START_COMMAND:-sleep infinity}"
+SHM_SIZE="${SHM_SIZE:-16g}"
+
+docker pull "${IMAGE}"
+docker rm -f "${CONTAINER_NAME}" >/dev/null 2>&1 || true
+
+docker_args=(
+  -d
+  --name "${CONTAINER_NAME}"
+  --hostname "${CONTAINER_NAME}"
+  --gpus all
+  --network host
+  --ipc host
+  --shm-size "${SHM_SIZE}"
+  -v "${REPO_ROOT}:${WORKSPACE_DIR_IN_CONTAINER}"
+)
+
+if [[ -d "${MODEL_DIR}" ]]; then
+  docker_args+=(-v "${MODEL_DIR}:/models")
+fi
+
+docker run "${docker_args[@]}" "${IMAGE}" bash -lc "${START_COMMAND}"
+
+echo "Container ${CONTAINER_NAME} is running."
+echo "Enter it with:"
+echo "  docker exec -it ${CONTAINER_NAME} bash"
